@@ -3,6 +3,8 @@
 A Geode mod that displays `Attempt 1` when you enter a level and updates the
 counter whenever you die or restart the level.
 
+Author: `kimden223`
+
 ## Building
 
 Configure the Geode SDK and the `GEODE_SDK` environment variable, then build
