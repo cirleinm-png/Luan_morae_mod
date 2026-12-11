@@ -1,8 +1,9 @@
 # Live Attempts
 
 A Geode mod that displays the current attempt count and replays previous
-attempts as ghosts in real time on any level. Ghost recordings are saved per
-level and up to 1,000 previous attempts are shown.
+attempts as ghosts in real time. Ghosts switch form at portals and work in
+regular and Platformer levels. Recordings are saved per level, up to 1,000
+previous attempts.
 
 Author: `kimden223`
 

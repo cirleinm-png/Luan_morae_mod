@@ -10,5 +10,5 @@
     "name": "Live Attempts",
     "version": "v6.1.0-beta",
     "developer": "kimden223",
-    "description": "Shows your attempt count and replays previous attempts as ghosts in real time on any level."
+    "description": "Shows your attempt count and replays previous attempts as real-time ghosts that switch modes at portals."
 }

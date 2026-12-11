@@ -3,23 +3,60 @@
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <vector>
 
 using namespace geode::prelude;
 
 namespace {
+enum class GhostMode : std::uint8_t {
+    Cube,
+    Ship,
+    Ball,
+    Ufo,
+    Wave,
+    Robot,
+    Spider,
+    Swing
+};
+
 struct GhostFrame {
     float x;
     float y;
     float rotation;
     bool flipX;
+    GhostMode mode;
 };
 
-constexpr std::uint32_t GHOST_FILE_MAGIC = 0x47535431;
+constexpr std::uint32_t GHOST_FILE_MAGIC = 0x47535432;
 constexpr std::uint32_t MAX_GHOST_RUNS = 1000;
 constexpr std::uint32_t MAX_FRAMES_PER_RUN = 100000;
 constexpr std::uint32_t MAX_TOTAL_FRAMES = 2000000;
+
+GhostMode getGhostMode(PlayerObject* player) {
+    if (player->m_isShip) return GhostMode::Ship;
+    if (player->m_isBall) return GhostMode::Ball;
+    if (player->m_isBird) return GhostMode::Ufo;
+    if (player->m_isDart) return GhostMode::Wave;
+    if (player->m_isRobot) return GhostMode::Robot;
+    if (player->m_isSpider) return GhostMode::Spider;
+    if (player->m_isSwing) return GhostMode::Swing;
+    return GhostMode::Cube;
+}
+
+char const* getGhostFrameName(GhostMode mode) {
+    switch (mode) {
+        case GhostMode::Ship: return "ship_01_001.png";
+        case GhostMode::Ball: return "player_ball_01_001.png";
+        case GhostMode::Ufo: return "bird_01_001.png";
+        case GhostMode::Wave: return "dart_01_001.png";
+        case GhostMode::Robot: return "robot_01_001.png";
+        case GhostMode::Spider: return "spider_01_001.png";
+        case GhostMode::Swing: return "swing_01_001.png";
+        default: return "player_01_001.png";
+    }
+}
 
 std::string getGhostFilePath(GJGameLevel* level) {
     auto const levelID = level->m_levelID.value();
@@ -58,15 +95,18 @@ std::vector<std::vector<GhostFrame>> loadGhostRuns(GJGameLevel* level) {
         for (std::uint32_t frame = 0; frame < frameCount; ++frame) {
             GhostFrame data{};
             std::uint8_t flipX = 0;
+            std::uint8_t mode = 0;
             input.read(reinterpret_cast<char*>(&data.x), sizeof(data.x));
             input.read(reinterpret_cast<char*>(&data.y), sizeof(data.y));
             input.read(reinterpret_cast<char*>(&data.rotation), sizeof(data.rotation));
             input.read(reinterpret_cast<char*>(&flipX), sizeof(flipX));
-            if (!input) {
+            input.read(reinterpret_cast<char*>(&mode), sizeof(mode));
+            if (!input || mode > static_cast<std::uint8_t>(GhostMode::Swing)) {
                 log::warn("Ignoring truncated ghost data for level {}", level->m_levelID.value());
                 return {};
             }
             data.flipX = flipX != 0;
+            data.mode = static_cast<GhostMode>(mode);
             frames.push_back(data);
         }
         totalFrames += frameCount;
@@ -95,10 +135,12 @@ void saveGhostRuns(
         output.write(reinterpret_cast<char const*>(&frameCount), sizeof(frameCount));
         for (auto const& frame : run) {
             auto const flipX = static_cast<std::uint8_t>(frame.flipX);
+            auto const mode = static_cast<std::uint8_t>(frame.mode);
             output.write(reinterpret_cast<char const*>(&frame.x), sizeof(frame.x));
             output.write(reinterpret_cast<char const*>(&frame.y), sizeof(frame.y));
             output.write(reinterpret_cast<char const*>(&frame.rotation), sizeof(frame.rotation));
             output.write(reinterpret_cast<char const*>(&flipX), sizeof(flipX));
+            output.write(reinterpret_cast<char const*>(&mode), sizeof(mode));
         }
     }
 
@@ -115,6 +157,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
         std::vector<GhostFrame> currentRun;
         std::vector<std::vector<GhostFrame>> savedRuns;
         std::vector<CCSprite*> ghostSprites;
+        std::vector<std::uint8_t> ghostModes;
         std::uint32_t frameIndex = 0;
     };
 
@@ -125,6 +168,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
             }
         }
         m_fields->ghostSprites.clear();
+        m_fields->ghostModes.clear();
     }
 
     void spawnGhostSprites() {
@@ -142,6 +186,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
                 m_objectLayer->addChild(sprite, 999);
             }
             m_fields->ghostSprites.push_back(sprite);
+            m_fields->ghostModes.push_back(std::numeric_limits<std::uint8_t>::max());
         }
     }
 
@@ -200,7 +245,8 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
                 position.x,
                 position.y,
                 m_player1->getRotation(),
-                m_player1->isFlipX()
+                m_player1->isFlipX(),
+                getGhostMode(m_player1)
             });
         }
 
@@ -216,6 +262,17 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
             }
 
             auto const& frame = run[m_fields->frameIndex];
+            auto const mode = static_cast<std::uint8_t>(frame.mode);
+            if (m_fields->ghostModes[i] != mode) {
+                auto* displayFrame = CCSpriteFrameCache::sharedSpriteFrameCache()
+                    ->spriteFrameByName(getGhostFrameName(frame.mode));
+                if (displayFrame) {
+                    sprite->setDisplayFrame(displayFrame);
+                } else {
+                    log::warn("Missing ghost sprite frame {}", getGhostFrameName(frame.mode));
+                }
+                m_fields->ghostModes[i] = mode;
+            }
             sprite->setPosition({frame.x, frame.y});
             sprite->setRotation(frame.rotation);
             sprite->setFlipX(frame.flipX);
