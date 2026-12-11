@@ -28,6 +28,7 @@ struct GhostFrame {
     float scaleX;
     float scaleY;
     bool flipX;
+    bool flipY;
     GhostMode mode;
     std::uint32_t iconId;
     std::uint32_t primaryColor;
@@ -45,7 +46,7 @@ struct GhostAppearance {
     bool glow = false;
 };
 
-constexpr std::uint32_t GHOST_FILE_MAGIC = 0x47535433;
+constexpr std::uint32_t GHOST_FILE_MAGIC = 0x47535434;
 constexpr std::uint32_t MAX_GHOST_RUNS = 1000;
 constexpr std::uint32_t MAX_FRAMES_PER_RUN = 100000;
 constexpr std::uint32_t MAX_TOTAL_FRAMES = 2000000;
@@ -124,6 +125,7 @@ std::vector<std::vector<GhostFrame>> loadGhostRuns(GJGameLevel* level) {
         for (std::uint32_t frame = 0; frame < frameCount; ++frame) {
             GhostFrame data{};
             std::uint8_t flipX = 0;
+            std::uint8_t flipY = 0;
             std::uint8_t mode = 0;
             std::uint8_t glow = 0;
             input.read(reinterpret_cast<char*>(&data.x), sizeof(data.x));
@@ -132,6 +134,7 @@ std::vector<std::vector<GhostFrame>> loadGhostRuns(GJGameLevel* level) {
             input.read(reinterpret_cast<char*>(&data.scaleX), sizeof(data.scaleX));
             input.read(reinterpret_cast<char*>(&data.scaleY), sizeof(data.scaleY));
             input.read(reinterpret_cast<char*>(&flipX), sizeof(flipX));
+            input.read(reinterpret_cast<char*>(&flipY), sizeof(flipY));
             input.read(reinterpret_cast<char*>(&mode), sizeof(mode));
             input.read(reinterpret_cast<char*>(&data.iconId), sizeof(data.iconId));
             input.read(reinterpret_cast<char*>(&data.primaryColor), sizeof(data.primaryColor));
@@ -143,6 +146,7 @@ std::vector<std::vector<GhostFrame>> loadGhostRuns(GJGameLevel* level) {
                 return {};
             }
             data.flipX = flipX != 0;
+            data.flipY = flipY != 0;
             data.mode = static_cast<GhostMode>(mode);
             data.glow = glow != 0;
             frames.push_back(data);
@@ -173,6 +177,7 @@ void saveGhostRuns(
         output.write(reinterpret_cast<char const*>(&frameCount), sizeof(frameCount));
         for (auto const& frame : run) {
             auto const flipX = static_cast<std::uint8_t>(frame.flipX);
+            auto const flipY = static_cast<std::uint8_t>(frame.flipY);
             auto const mode = static_cast<std::uint8_t>(frame.mode);
             auto const glow = static_cast<std::uint8_t>(frame.glow);
             output.write(reinterpret_cast<char const*>(&frame.x), sizeof(frame.x));
@@ -181,6 +186,7 @@ void saveGhostRuns(
             output.write(reinterpret_cast<char const*>(&frame.scaleX), sizeof(frame.scaleX));
             output.write(reinterpret_cast<char const*>(&frame.scaleY), sizeof(frame.scaleY));
             output.write(reinterpret_cast<char const*>(&flipX), sizeof(flipX));
+            output.write(reinterpret_cast<char const*>(&flipY), sizeof(flipY));
             output.write(reinterpret_cast<char const*>(&mode), sizeof(mode));
             output.write(reinterpret_cast<char const*>(&frame.iconId), sizeof(frame.iconId));
             output.write(reinterpret_cast<char const*>(&frame.primaryColor), sizeof(frame.primaryColor));
@@ -295,6 +301,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
                 m_player1->getScaleX(),
                 m_player1->getScaleY(),
                 m_player1->isFlipX(),
+                m_player1->m_isUpsideDown,
                 mode,
                 static_cast<std::uint32_t>(getIconId(mode, manager)),
                 static_cast<std::uint32_t>(manager->getPlayerColor()),
@@ -346,6 +353,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
             sprite->setScaleX(frame.scaleX);
             sprite->setScaleY(frame.scaleY);
             sprite->setFlipX(frame.flipX);
+            sprite->setFlipY(frame.flipY);
             sprite->setVisible(true);
         }
         ++m_fields->frameIndex;
