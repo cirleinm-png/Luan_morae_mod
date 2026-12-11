@@ -9,6 +9,6 @@
     "id": "cirleinm.live-attempts",
     "name": "Live Attempts",
     "version": "v6.1.0-beta",
-    "developer": "cirleinm",
+    "developer": "kimden223",
     "description": "Displays your current attempt number on screen and updates it after each death or restart."
 }
