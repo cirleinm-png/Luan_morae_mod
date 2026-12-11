@@ -51,12 +51,12 @@ constexpr std::uint32_t MAX_FRAMES_PER_RUN = 100000;
 constexpr std::uint32_t MAX_TOTAL_FRAMES = 2000000;
 
 GhostMode getGhostMode(PlayerObject* player) {
+    if (player->m_isSpider) return GhostMode::Spider;
     if (player->m_isShip) return GhostMode::Ship;
     if (player->m_isBall) return GhostMode::Ball;
     if (player->m_isBird) return GhostMode::Ufo;
     if (player->m_isDart) return GhostMode::Wave;
     if (player->m_isRobot) return GhostMode::Robot;
-    if (player->m_isSpider) return GhostMode::Spider;
     if (player->m_isSwing) return GhostMode::Swing;
     return GhostMode::Cube;
 }
@@ -331,6 +331,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
                 } else {
                     sprite->disableCustomGlowColor();
                 }
+                sprite->setOpacity(90);
                 appearance = {
                     frame.iconId,
                     frame.primaryColor,
