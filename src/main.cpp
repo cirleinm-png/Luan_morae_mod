@@ -25,11 +25,27 @@ struct GhostFrame {
     float x;
     float y;
     float rotation;
+    float scaleX;
+    float scaleY;
     bool flipX;
     GhostMode mode;
+    std::uint32_t iconId;
+    std::uint32_t primaryColor;
+    std::uint32_t secondaryColor;
+    std::uint32_t glowColor;
+    bool glow;
 };
 
-constexpr std::uint32_t GHOST_FILE_MAGIC = 0x47535432;
+struct GhostAppearance {
+    std::uint32_t iconId = std::numeric_limits<std::uint32_t>::max();
+    std::uint32_t primaryColor = std::numeric_limits<std::uint32_t>::max();
+    std::uint32_t secondaryColor = std::numeric_limits<std::uint32_t>::max();
+    std::uint32_t glowColor = std::numeric_limits<std::uint32_t>::max();
+    GhostMode mode = GhostMode::Cube;
+    bool glow = false;
+};
+
+constexpr std::uint32_t GHOST_FILE_MAGIC = 0x47535433;
 constexpr std::uint32_t MAX_GHOST_RUNS = 1000;
 constexpr std::uint32_t MAX_FRAMES_PER_RUN = 100000;
 constexpr std::uint32_t MAX_TOTAL_FRAMES = 2000000;
@@ -45,16 +61,29 @@ GhostMode getGhostMode(PlayerObject* player) {
     return GhostMode::Cube;
 }
 
-char const* getGhostFrameName(GhostMode mode) {
+IconType getIconType(GhostMode mode) {
     switch (mode) {
-        case GhostMode::Ship: return "ship_01_001.png";
-        case GhostMode::Ball: return "player_ball_01_001.png";
-        case GhostMode::Ufo: return "bird_01_001.png";
-        case GhostMode::Wave: return "dart_01_001.png";
-        case GhostMode::Robot: return "robot_01_001.png";
-        case GhostMode::Spider: return "spider_01_001.png";
-        case GhostMode::Swing: return "swing_01_001.png";
-        default: return "player_01_001.png";
+        case GhostMode::Ship: return IconType::Ship;
+        case GhostMode::Ball: return IconType::Ball;
+        case GhostMode::Ufo: return IconType::Ufo;
+        case GhostMode::Wave: return IconType::Wave;
+        case GhostMode::Robot: return IconType::Robot;
+        case GhostMode::Spider: return IconType::Spider;
+        case GhostMode::Swing: return IconType::Swing;
+        default: return IconType::Cube;
+    }
+}
+
+int getIconId(GhostMode mode, GameManager* manager) {
+    switch (mode) {
+        case GhostMode::Ship: return manager->getPlayerShip();
+        case GhostMode::Ball: return manager->getPlayerBall();
+        case GhostMode::Ufo: return manager->getPlayerBird();
+        case GhostMode::Wave: return manager->getPlayerDart();
+        case GhostMode::Robot: return manager->getPlayerRobot();
+        case GhostMode::Spider: return manager->getPlayerSpider();
+        case GhostMode::Swing: return manager->getPlayerSwing();
+        default: return manager->getPlayerFrame();
     }
 }
 
@@ -96,17 +125,26 @@ std::vector<std::vector<GhostFrame>> loadGhostRuns(GJGameLevel* level) {
             GhostFrame data{};
             std::uint8_t flipX = 0;
             std::uint8_t mode = 0;
+            std::uint8_t glow = 0;
             input.read(reinterpret_cast<char*>(&data.x), sizeof(data.x));
             input.read(reinterpret_cast<char*>(&data.y), sizeof(data.y));
             input.read(reinterpret_cast<char*>(&data.rotation), sizeof(data.rotation));
+            input.read(reinterpret_cast<char*>(&data.scaleX), sizeof(data.scaleX));
+            input.read(reinterpret_cast<char*>(&data.scaleY), sizeof(data.scaleY));
             input.read(reinterpret_cast<char*>(&flipX), sizeof(flipX));
             input.read(reinterpret_cast<char*>(&mode), sizeof(mode));
+            input.read(reinterpret_cast<char*>(&data.iconId), sizeof(data.iconId));
+            input.read(reinterpret_cast<char*>(&data.primaryColor), sizeof(data.primaryColor));
+            input.read(reinterpret_cast<char*>(&data.secondaryColor), sizeof(data.secondaryColor));
+            input.read(reinterpret_cast<char*>(&data.glowColor), sizeof(data.glowColor));
+            input.read(reinterpret_cast<char*>(&glow), sizeof(glow));
             if (!input || mode > static_cast<std::uint8_t>(GhostMode::Swing)) {
                 log::warn("Ignoring truncated ghost data for level {}", level->m_levelID.value());
                 return {};
             }
             data.flipX = flipX != 0;
             data.mode = static_cast<GhostMode>(mode);
+            data.glow = glow != 0;
             frames.push_back(data);
         }
         totalFrames += frameCount;
@@ -136,11 +174,19 @@ void saveGhostRuns(
         for (auto const& frame : run) {
             auto const flipX = static_cast<std::uint8_t>(frame.flipX);
             auto const mode = static_cast<std::uint8_t>(frame.mode);
+            auto const glow = static_cast<std::uint8_t>(frame.glow);
             output.write(reinterpret_cast<char const*>(&frame.x), sizeof(frame.x));
             output.write(reinterpret_cast<char const*>(&frame.y), sizeof(frame.y));
             output.write(reinterpret_cast<char const*>(&frame.rotation), sizeof(frame.rotation));
+            output.write(reinterpret_cast<char const*>(&frame.scaleX), sizeof(frame.scaleX));
+            output.write(reinterpret_cast<char const*>(&frame.scaleY), sizeof(frame.scaleY));
             output.write(reinterpret_cast<char const*>(&flipX), sizeof(flipX));
             output.write(reinterpret_cast<char const*>(&mode), sizeof(mode));
+            output.write(reinterpret_cast<char const*>(&frame.iconId), sizeof(frame.iconId));
+            output.write(reinterpret_cast<char const*>(&frame.primaryColor), sizeof(frame.primaryColor));
+            output.write(reinterpret_cast<char const*>(&frame.secondaryColor), sizeof(frame.secondaryColor));
+            output.write(reinterpret_cast<char const*>(&frame.glowColor), sizeof(frame.glowColor));
+            output.write(reinterpret_cast<char const*>(&glow), sizeof(glow));
         }
     }
 
@@ -156,8 +202,8 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
         CCLabelBMFont* label = nullptr;
         std::vector<GhostFrame> currentRun;
         std::vector<std::vector<GhostFrame>> savedRuns;
-        std::vector<CCSprite*> ghostSprites;
-        std::vector<std::uint8_t> ghostModes;
+        std::vector<SimplePlayer*> ghostSprites;
+        std::vector<GhostAppearance> ghostAppearances;
         std::uint32_t frameIndex = 0;
     };
 
@@ -168,7 +214,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
             }
         }
         m_fields->ghostSprites.clear();
-        m_fields->ghostModes.clear();
+        m_fields->ghostAppearances.clear();
     }
 
     void spawnGhostSprites() {
@@ -178,15 +224,14 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
         }
 
         for (std::size_t i = 0; i < m_fields->savedRuns.size(); ++i) {
-            auto* sprite = CCSprite::createWithSpriteFrameName("player_01_001.png");
+            auto* sprite = SimplePlayer::create(0);
             if (sprite) {
                 sprite->setOpacity(90);
-                sprite->setColor({120, 220, 255});
                 sprite->setVisible(false);
                 m_objectLayer->addChild(sprite, 999);
             }
             m_fields->ghostSprites.push_back(sprite);
-            m_fields->ghostModes.push_back(std::numeric_limits<std::uint8_t>::max());
+            m_fields->ghostAppearances.push_back({});
         }
     }
 
@@ -241,12 +286,21 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
 
         if (m_fields->currentRun.size() < MAX_FRAMES_PER_RUN) {
             auto const position = m_player1->getPosition();
+            auto* manager = GameManager::get();
+            auto const mode = getGhostMode(m_player1);
             m_fields->currentRun.push_back({
                 position.x,
                 position.y,
                 m_player1->getRotation(),
+                m_player1->getScaleX(),
+                m_player1->getScaleY(),
                 m_player1->isFlipX(),
-                getGhostMode(m_player1)
+                mode,
+                static_cast<std::uint32_t>(getIconId(mode, manager)),
+                static_cast<std::uint32_t>(manager->getPlayerColor()),
+                static_cast<std::uint32_t>(manager->getPlayerColor2()),
+                static_cast<std::uint32_t>(manager->getPlayerGlowColor()),
+                manager->getPlayerGlow()
             });
         }
 
@@ -262,19 +316,34 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
             }
 
             auto const& frame = run[m_fields->frameIndex];
-            auto const mode = static_cast<std::uint8_t>(frame.mode);
-            if (m_fields->ghostModes[i] != mode) {
-                auto* displayFrame = CCSpriteFrameCache::sharedSpriteFrameCache()
-                    ->spriteFrameByName(getGhostFrameName(frame.mode));
-                if (displayFrame) {
-                    sprite->setDisplayFrame(displayFrame);
+            auto& appearance = m_fields->ghostAppearances[i];
+            if (appearance.mode != frame.mode || appearance.iconId != frame.iconId ||
+                appearance.primaryColor != frame.primaryColor ||
+                appearance.secondaryColor != frame.secondaryColor ||
+                appearance.glowColor != frame.glowColor || appearance.glow != frame.glow) {
+                sprite->updatePlayerFrame(static_cast<int>(frame.iconId), getIconType(frame.mode));
+                sprite->setColors(
+                    GameManager::get()->colorForIdx(static_cast<int>(frame.primaryColor)),
+                    GameManager::get()->colorForIdx(static_cast<int>(frame.secondaryColor))
+                );
+                if (frame.glow) {
+                    sprite->tryEnableCustomGlowColor(static_cast<int>(frame.glowColor));
                 } else {
-                    log::warn("Missing ghost sprite frame {}", getGhostFrameName(frame.mode));
+                    sprite->disableCustomGlowColor();
                 }
-                m_fields->ghostModes[i] = mode;
+                appearance = {
+                    frame.iconId,
+                    frame.primaryColor,
+                    frame.secondaryColor,
+                    frame.glowColor,
+                    frame.mode,
+                    frame.glow
+                };
             }
             sprite->setPosition({frame.x, frame.y});
             sprite->setRotation(frame.rotation);
+            sprite->setScaleX(frame.scaleX);
+            sprite->setScaleY(frame.scaleY);
             sprite->setFlipX(frame.flipX);
             sprite->setVisible(true);
         }
