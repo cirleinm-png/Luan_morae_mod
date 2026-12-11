@@ -1,7 +1,7 @@
 # Live Attempts
 
 A Geode mod that displays the current attempt count and replays previous
-Platformer attempts as ghosts in real time. Ghost recordings are saved per
+attempts as ghosts in real time on any level. Ghost recordings are saved per
 level and up to 1,000 previous attempts are shown.
 
 Author: `kimden223`

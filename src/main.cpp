@@ -146,7 +146,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
     }
 
     void saveCurrentRunAsGhost() {
-        if (!m_level || !m_level->isPlatformer() || m_fields->currentRun.empty()) {
+        if (!m_level || m_fields->currentRun.empty()) {
             return;
         }
 
@@ -180,7 +180,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
             this->addChild(m_fields->label);
         }
 
-        if (m_level && m_level->isPlatformer()) {
+        if (m_level) {
             m_fields->savedRuns = loadGhostRuns(m_level);
             spawnGhostSprites();
         }
@@ -190,7 +190,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
-        if (!m_level || !m_level->isPlatformer() || !m_player1) {
+        if (!m_level || !m_player1) {
             return;
         }
 
@@ -237,7 +237,7 @@ class $modify(AttemptCounterPlayLayer, PlayLayer) {
             m_fields->label->setString(text.c_str());
         }
 
-        if (m_level && m_level->isPlatformer()) {
+        if (m_level) {
             spawnGhostSprites();
         }
     }
