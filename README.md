@@ -1,7 +1,8 @@
 # Live Attempts
 
-A Geode mod that displays `Attempt 1` when you enter a level and updates the
-counter whenever you die or restart the level.
+A Geode mod that displays the current attempt count and replays previous
+Platformer attempts as ghosts in real time. Ghost recordings are saved per
+level and up to 1,000 previous attempts are shown.
 
 Author: `kimden223`
 

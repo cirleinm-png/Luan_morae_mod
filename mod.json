@@ -10,5 +10,5 @@
     "name": "Live Attempts",
     "version": "v6.1.0-beta",
     "developer": "kimden223",
-    "description": "Displays your current attempt number on screen and updates it after each death or restart."
+    "description": "Shows your attempt count and replays previous attempts as ghosts in real time on Platformer levels."
 }
