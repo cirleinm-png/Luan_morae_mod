@@ -1,0 +1,14 @@
+{
+    "geode": "6.1.0",
+    "gd": {
+        "win": "2.2091",
+        "android": "2.2091",
+        "mac": "2.2091",
+        "ios": "2.2091"
+    },
+    "id": "cirleinm.live-attempts",
+    "name": "Live Attempts",
+    "version": "v6.1.0-beta",
+    "developer": "cirleinm",
+    "description": "Displays your current attempt number on screen and updates it after each death or restart."
+}
